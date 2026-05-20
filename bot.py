@@ -1,205 +1,194 @@
-@bot.message_handler(func=lambda m: m.text == "✏️ Change Payment")
-def change_payment(message):
+import telebot
+from telebot import types
 
-    if message.from_user.id != ADMIN_ID:
-        return
+TOKEN = "8704712322:AAE1yhV9lpRhvinCrXTm_tThTLVAqaKhpDs"
 
-    msg = bot.send_message(
-        message.chat.id,
-        "নতুন Payment Number পাঠান"
-    )
+bot = telebot.TeleBot(TOKEN)
 
-    bot.register_next_step_handler(msg, save_payment)
+# =========================
+# SETTINGS
+# =========================
 
+GROUP_USERNAME = "@bt1earninglab_07"
+ADMIN_ID = 7543086097
 
-def save_payment(message):
+product_name = "🔥 Premium Product"
+product_price = "100 Tk"
+payment_number = "01918948533"
+welcome_text = "✅ Welcome To BT-1 Store"
 
-    global payment_number
+users = set()
 
-    payment_number = message.text
+# =========================
+# FORCE JOIN CHECK
+# =========================
 
-    bot.send_message(
-        message.chat.id,
-        "✅ Payment Number Updated"
-    )
+def is_joined(user_id):
+    try:
+        member = bot.get_chat_member(GROUP_USERNAME, user_id)
+        return member.status in ["member", "administrator", "creator"]
+    except:
+        return False
 
 
 # =========================
-# WELCOME MESSAGE
+# START COMMAND
 # =========================
 
-@bot.message_handler(func=lambda m: m.text == "📝 Welcome")
-def welcome(message):
+@bot.message_handler(commands=['start'])
+def start(message):
+
+    user_id = message.from_user.id
+    users.add(user_id)
+
+    if is_joined(user_id):
+
+        markup = types.InlineKeyboardMarkup()
+
+        buy_btn = types.InlineKeyboardButton(
+            "🛒 Buy Product",
+            callback_data="buy"
+        )
+
+        markup.add(buy_btn)
+
+        bot.send_message(
+            message.chat.id,
+            welcome_text,
+            reply_markup=markup
+        )
+
+    else:
+
+        markup = types.InlineKeyboardMarkup()
+
+        join_btn = types.InlineKeyboardButton(
+            "📢 Join Group",
+            url=f"https://t.me/{GROUP_USERNAME.replace('@', '')}"
+        )
+
+        check_btn = types.InlineKeyboardButton(
+            "✅ Check Again",
+            callback_data="check"
+        )
+
+        markup.add(join_btn)
+        markup.add(check_btn)
+
+        bot.send_message(
+            message.chat.id,
+            "❌ আগে Group Join করুন",
+            reply_markup=markup
+        )
+
+
+# =========================
+# ADMIN PANEL
+# =========================
+
+@bot.message_handler(commands=['admin'])
+def admin_panel(message):
 
     if message.from_user.id != ADMIN_ID:
         return
 
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
 
-    markup.row("✏️ Change Welcome")
-    markup.row("🔙 Back")
+    markup.row("📦 Product", "💳 Payment")
+    markup.row("📝 Welcome", "📢 Broadcast")
+    markup.row("👥 Users")
 
     bot.send_message(
         message.chat.id,
-        f"Current Welcome Message:\n\n{welcome_text}",
+        "⚙️ Admin Panel",
         reply_markup=markup
     )
 
 
-@bot.message_handler(func=lambda m: m.text == "✏️ Change Welcome")
-def change_welcome(message):
+# =========================
+# VIEW PRODUCT
+# =========================
+
+@bot.message_handler(func=lambda m: m.text == "📦 Product")
+def view_product(message):
 
     if message.from_user.id != ADMIN_ID:
         return
 
-    msg = bot.send_message(
-        message.chat.id,
-        "নতুন Welcome Message পাঠান"
-    )
-
-    bot.register_next_step_handler(msg, save_welcome)
-
-
-def save_welcome(message):
-
-    global welcome_text
-
-    welcome_text = message.text
-
-    bot.send_message(
-        message.chat.id,
-        "✅ Welcome Message Updated"
-    )
-
-
-# =========================
-# USER COUNT
-# =========================
-
-@bot.message_handler(func=lambda m: m.text == "👥 Users")
-def total_users(message):
-
-    if message.from_user.id != ADMIN_ID:
-        return
-
-    bot.send_message(
-        message.chat.id,
-        f"👥 Total Users: {len(users)}"
-    )
-
-
-# =========================
-# BROADCAST
-# =========================
-
-@bot.message_handler(func=lambda m: m.text == "📢 Broadcast")
-def ask_broadcast(message):
-
-    if message.from_user.id != ADMIN_ID:
-        return
-
-    msg = bot.send_message(
-        message.chat.id,
-        "✍️ Broadcast Message পাঠান"
-    )
-
-    bot.register_next_step_handler(msg, send_broadcast)
-
-
-def send_broadcast(message):
-
-    success = 0
-
-    for user in users:
-        try:
-            bot.send_message(user, message.text)
-            success += 1
-        except:
-            pass
-
-    bot.send_message(
-        message.chat.id,
-        f"✅ Broadcast Sent To {success} Users"
-    )
-
-
-# =========================
-# BACK BUTTON
-# =========================
-
-@bot.message_handler(func=lambda m: m.text == "🔙 Back")
-def back(message):
-
-    admin_panel(message)
-
-
-# =========================
-# CALLBACK BUTTONS
-# =========================
-
-@bot.callback_query_handler(func=lambda call: True)
-def callback(call):
-
-    user_id = call.from_user.id
-
-    # BUY
-    if call.data == "buy":
-
-        if is_joined(user_id):
-
-            text = f"""
+    text = f"""
 📦 Product: {product_name}
 
 💵 Price: {product_price}
-
-💳 Payment Number:
-{payment_number}
 """
 
-            bot.send_message(
-                call.message.chat.id,
-                text
-            )
+    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
 
-        else:
+    markup.row("✏️ Change Product")
+    markup.row("🔙 Back")
 
-            bot.answer_callback_query(
-                call.id,
-                "আগে Group Join করুন"
-            )
-
-    # CHECK JOIN
-    elif call.data == "check":
-
-        if is_joined(user_id):
-
-            markup = types.InlineKeyboardMarkup()
-
-            buy_btn = types.InlineKeyboardButton(
-                "🛒 Buy Product",
-                callback_data="buy"
-            )
-
-            markup.add(buy_btn)
-
-            bot.edit_message_text(
-                welcome_text,
-                call.message.chat.id,
-                call.message.message_id,
-                reply_markup=markup
-            )
-
-        else:
-
-            bot.answer_callback_query(
-                call.id,
-                "❌ এখনও Group Join করেননি"
-            )
+    bot.send_message(message.chat.id, text, reply_markup=markup)
 
 
 # =========================
-# RUN BOT
+# CHANGE PRODUCT
 # =========================
 
-print("✅ Bot Running...")
-bot.infinity_polling()
+@bot.message_handler(func=lambda m: m.text == "✏️ Change Product")
+def change_product(message):
+
+    if message.from_user.id != ADMIN_ID:
+        return
+
+    msg = bot.send_message(
+        message.chat.id,
+        "নতুন Product Name এবং Price লিখুন\n\nExample:\nNetflix Premium - 199 Tk"
+    )
+
+    bot.register_next_step_handler(msg, save_product)
+
+
+def save_product(message):
+
+    global product_name, product_price
+
+    text = message.text
+
+    if "-" in text:
+
+        data = text.split("-")
+
+        product_name = data[0].strip()
+        product_price = data[1].strip()
+
+        bot.send_message(
+            message.chat.id,
+            "✅ Product Updated"
+        )
+
+    else:
+        bot.send_message(
+            message.chat.id,
+            "❌ ভুল Format"
+        )
+
+
+# =========================
+# PAYMENT
+# =========================
+
+@bot.message_handler(func=lambda m: m.text == "💳 Payment")
+def payment(message):
+
+    if message.from_user.id != ADMIN_ID:
+        return
+
+    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
+
+    markup.row("✏️ Change Payment")
+    markup.row("🔙 Back")
+
+    bot.send_message(
+        message.chat.id,
+        f"💳 Current Payment:\n{payment_number}",
+        reply_markup=markup
+    )
